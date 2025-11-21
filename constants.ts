@@ -1,9 +1,9 @@
 import { Direction, Point } from './types';
 
 export const GRID_SIZE = 20; // 20x20 grid
-export const INITIAL_SPEED = 150; // ms per tick
-export const MIN_SPEED = 50;
-export const SPEED_DECREMENT = 2; // How much to speed up per food
+export const INITIAL_SPEED = 190; // ms per tick (150 * 1.25 = 187.5, rounded to 190)
+export const MIN_SPEED = 65; // 50 * 1.25 = 62.5, rounded to 65
+export const SPEED_DECREMENT = 3; // 2 * 1.25 = 2.5, rounded to 3
 
 export const INITIAL_SNAKE: Point[] = [
   { x: 10, y: 10 },

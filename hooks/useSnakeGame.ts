@@ -64,17 +64,17 @@ export const useSnakeGame = () => {
   }, [status]);
 
   const changeDirection = useCallback((newDir: Direction) => {
-    // Add to queue, process in game loop
-    const currentLastDir = directionQueue.current.length > 0 
-      ? directionQueue.current[directionQueue.current.length - 1] 
+    // Get the effective current direction (last in queue or current direction)
+    const effectiveDirection = directionQueue.current.length > 0
+      ? directionQueue.current[directionQueue.current.length - 1]
       : direction;
-    
-    // Prevent reversing direction
-    const isOpposite = 
-      (newDir === Direction.UP && currentLastDir === Direction.DOWN) ||
-      (newDir === Direction.DOWN && currentLastDir === Direction.UP) ||
-      (newDir === Direction.LEFT && currentLastDir === Direction.RIGHT) ||
-      (newDir === Direction.RIGHT && currentLastDir === Direction.LEFT);
+
+    // Prevent reversing direction - check against the effective direction
+    const isOpposite =
+      (newDir === Direction.UP && effectiveDirection === Direction.DOWN) ||
+      (newDir === Direction.DOWN && effectiveDirection === Direction.UP) ||
+      (newDir === Direction.LEFT && effectiveDirection === Direction.RIGHT) ||
+      (newDir === Direction.RIGHT && effectiveDirection === Direction.LEFT);
 
     if (!isOpposite) {
        // Limit queue size to prevent backlog of inputs
@@ -118,33 +118,20 @@ export const useSnakeGame = () => {
       }
 
       // 2. Check Self Collision
-      // We don't check the very last tail segment because it will move forward unless we ate food
-      // However, simpler logic is: does newHead exist in current snake body?
-      // Note: If we are not eating, the tail moves. So colliding with the *current* tail is actually safe if we don't grow.
-      // But standard implementation usually checks collision with all current segments except maybe the last one if not growing.
-      // Let's stick to strict collision for safety.
+      // Check if the new head position collides with any part of the snake body
+      // Exception: moving into the current tail position is safe if we're not eating food
+      const willEat = newHead.x === food.x && newHead.y === food.y;
+
       if (prevSnake.some(seg => seg.x === newHead.x && seg.y === newHead.y)) {
-         // Exception: if the head hits the tail, but the tail is moving away?
-         // In a grid based discrete movement, if head moves to where tail was, and tail moves away, it's safe.
-         // But calculating that cleanly inside the state update is tricky.
-         // Usually strict collision (including tail) is acceptable for snake.
-         // Let's refine: if newHead === lastSegment and we are NOT eating, it's valid.
-         const isTail = newHead.x === prevSnake[prevSnake.length - 1].x && newHead.y === prevSnake[prevSnake.length - 1].y;
-         if (!isTail || (newHead.x === food.x && newHead.y === food.y)) {
-            // If we hit the tail AND we are eating, the tail stays, so CRASH.
-            // If we hit the tail AND we are NOT eating, the tail moves, so OK.
-            // Actually, let's just simple check:
-            // If newHead is in prevSnake (excluding the very last one if we aren't growing), crash.
-            
-            // Simplified: Crash if in body.
-            // To be precise:
-            // We need to know if we eat BEFORE we check self collision? No.
-            // Let's just do the standard check.
-            if (prevSnake.some((seg, index) => index !== prevSnake.length - 1 && seg.x === newHead.x && seg.y === newHead.y)) {
-                setStatus(GameStatus.GAME_OVER);
-                return prevSnake;
-            }
-         }
+        // If we hit the tail and we're NOT eating, it's safe (tail will move away)
+        const isHittingTail = newHead.x === prevSnake[prevSnake.length - 1].x &&
+                             newHead.y === prevSnake[prevSnake.length - 1].y;
+
+        if (!isHittingTail || willEat) {
+          // Game over if we hit any body part or hit the tail while eating
+          setStatus(GameStatus.GAME_OVER);
+          return prevSnake;
+        }
       }
 
       const newSnake = [newHead, ...prevSnake];
